@@ -4,9 +4,31 @@ const db = require('../db');
 
 // GET all parking slots
 router.get('/', (req, res) => {
-  db.query('SELECT * FROM ParkingSlot', (err, results) => {
-    if (err) return res.status(500).json({ message: 'Error fetching slots', error: err.message });
-    res.json(results);
+  // Auto-repair: free any slots that are Occupied but their parking record has an ExitTime
+  const repairSql = `
+    UPDATE ParkingSlot ps
+    JOIN ParkingRecord pr ON ps.SlotNumber = pr.SlotNumber
+    SET ps.SlotStatus = 'Available'
+    WHERE ps.SlotStatus = 'Occupied'
+      AND pr.ExitTime IS NOT NULL
+      AND pr.RecordID = (
+        SELECT RecordID FROM ParkingRecord
+        WHERE SlotNumber = ps.SlotNumber
+          AND ExitTime IS NOT NULL
+        ORDER BY ExitTime DESC
+        LIMIT 1
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM ParkingRecord
+        WHERE SlotNumber = ps.SlotNumber AND ExitTime IS NULL
+      )
+  `;
+  db.query(repairSql, () => {
+    // Ignore repair errors, just fetch slots
+    db.query('SELECT * FROM ParkingSlot ORDER BY SlotNumber', (err, results) => {
+      if (err) return res.status(500).json({ message: 'Error fetching slots', error: err.message });
+      res.json(results);
+    });
   });
 });
 

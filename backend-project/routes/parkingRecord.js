@@ -33,6 +33,23 @@ router.get('/', (req, res) => {
   });
 });
 
+// GET only active (no exit) parking records
+router.get('/active', (req, res) => {
+  const sql = `
+    SELECT pr.RecordID, pr.EntryTime, pr.ExitTime, pr.Duration,
+           pr.PlateNumber, pr.SlotNumber,
+           c.DriverName, c.PhoneNumber
+    FROM ParkingRecord pr
+    JOIN Car c ON pr.PlateNumber = c.PlateNumber
+    WHERE pr.ExitTime IS NULL
+    ORDER BY pr.EntryTime DESC
+  `;
+  db.query(sql, (err, results) => {
+    if (err) return res.status(500).json({ message: 'Error fetching active records', error: err.message });
+    res.json(results);
+  });
+});
+
 // GET single parking record
 router.get('/:id', (req, res) => {
   const sql = `
@@ -79,11 +96,34 @@ router.post('/', (req, res) => {
   });
 });
 
-// PUT - Update parking record (car exit - calculate duration and fee)
+// PUT - Update parking record (car exit OR edit entry details)
 router.put('/:id', (req, res) => {
-  const { exitTime } = req.body;
+  const { exitTime, entryTime, slotNumber } = req.body;
   const recordId = req.params.id;
 
+  // ── EDIT mode: update entry time / slot (before exit) ──
+  if (!exitTime && (entryTime || slotNumber)) {
+    db.query('SELECT * FROM ParkingRecord WHERE RecordID = ?', [recordId], (err, results) => {
+      if (err) return res.status(500).json({ message: 'Database error', error: err.message });
+      if (results.length === 0) return res.status(404).json({ message: 'Record not found.' });
+
+      const record = results[0];
+      const newEntry = entryTime || record.EntryTime;
+      const newSlot  = slotNumber || record.SlotNumber;
+
+      db.query(
+        'UPDATE ParkingRecord SET EntryTime = ?, SlotNumber = ? WHERE RecordID = ?',
+        [newEntry, newSlot, recordId],
+        (err2) => {
+          if (err2) return res.status(500).json({ message: 'Error updating record', error: err2.message });
+          res.json({ message: 'Record updated successfully.' });
+        }
+      );
+    });
+    return;
+  }
+
+  // ── EXIT mode: record exit time, calculate duration & fee ──
   if (!exitTime) {
     return res.status(400).json({ message: 'Exit time is required.' });
   }

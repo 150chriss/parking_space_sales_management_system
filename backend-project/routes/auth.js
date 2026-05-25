@@ -80,6 +80,18 @@ router.get('/session', (req, res) => {
   }
 });
 
+// Get current logged-in user info
+router.get('/me', (req, res) => {
+  if (!req.session.user) {
+    return res.status(401).json({ message: 'Not authenticated.' });
+  }
+  db.query('SELECT UserID, Username, CreatedAt FROM User WHERE UserID = ?', [req.session.user.id], (err, results) => {
+    if (err) return res.status(500).json({ message: 'Database error', error: err.message });
+    if (results.length === 0) return res.status(404).json({ message: 'User not found.' });
+    res.json(results[0]);
+  });
+});
+
 // Password recovery (reset password)
 router.post('/reset-password', async (req, res) => {
   const { username, newPassword } = req.body;

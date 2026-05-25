@@ -13,6 +13,7 @@ import ParkingRecords from './pages/ParkingRecords';
 import Payments from './pages/Payments';
 import Reports from './pages/Reports';
 import Logout from './pages/Logout';
+import NotFound from './pages/NotFound';
 
 // Protected route wrapper
 function ProtectedRoute({ user, children }) {
@@ -50,9 +51,11 @@ function App() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-blue-900">
         <div className="text-white text-center">
-          <div className="text-5xl mb-4">🅿️</div>
-          <p className="text-xl font-semibold">SmartPark</p>
-          <p className="text-blue-300 mt-2">Loading...</p>
+          <div className="inline-flex items-center justify-center w-20 h-20 bg-white rounded-2xl mb-4 shadow-lg">
+            <span className="text-blue-900 font-black text-3xl">SP</span>
+          </div>
+          <p className="text-xl font-bold">SmartPark</p>
+          <p className="text-blue-300 text-sm mt-2">Loading...</p>
         </div>
       </div>
     );
@@ -140,7 +143,11 @@ function App() {
 
         {/* Default redirect */}
         <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} />} />
-        <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} />} />
+        <Route path="*" element={
+          user
+            ? <AppLayout user={user} setUser={setUser}><NotFound /></AppLayout>
+            : <Navigate to="/login" />
+        } />
       </Routes>
     </Router>
   );

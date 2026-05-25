@@ -1,16 +1,48 @@
-# React + Vite
+# SmartPark — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React.js frontend for the Parking Space Sales Management System (PSSMS).
 
-Currently, two official plugins are available:
+Built with **React 19**, **Vite**, **Tailwind CSS v4**, **React Router v7**, and **Axios**.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Setup
 
-## React Compiler
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+2. Configure environment (`.env`):
+   ```
+   VITE_API_URL=http://localhost:3001/api
+   ```
 
-## Expanding the ESLint configuration
+3. Start the development server:
+   ```bash
+   npm run dev
+   ```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The app will be available at `http://localhost:5173`.
+
+## Pages
+
+| Route | Page | Description |
+|-------|------|-------------|
+| /login | Login | Session-based authentication |
+| /register | Register | Create new account (strong password required) |
+| /reset-password | ResetPassword | Password recovery |
+| /dashboard | Dashboard | Overview stats and quick actions |
+| /cars | Cars | Add, edit, delete, search cars |
+| /parking-slots | ParkingSlots | Add, edit, delete slots — grid & table view |
+| /parking-records | ParkingRecords | Record entries, exits, view bills |
+| /payments | Payments | Record, edit, delete payments, view bills |
+| /reports | Reports | Daily parking payment report with bill viewer |
+| /logout | Logout | Confirm and sign out |
+
+## Features
+
+- Session-based login with bcrypt-encrypted passwords
+- Auto-calculates parking fee on exit (500 Rwf/hour, min 1 hour)
+- Auto-records payment when car exits
+- Bill generation with full parking details
+- Daily report filtered by date
+- Responsive design — works on mobile and desktop

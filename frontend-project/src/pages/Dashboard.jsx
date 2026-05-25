@@ -5,87 +5,106 @@ import { getAllSlots } from '../api/parkingSlotAPI';
 import { getAllRecords } from '../api/parkingRecordAPI';
 import { getAllPayments } from '../api/paymentAPI';
 
+function StatCard({ label, value, color, link }) {
+  return (
+    <Link to={link} className="bg-white rounded-2xl shadow hover:shadow-md transition-shadow p-6 flex items-center gap-4 group border border-gray-100">
+      <div className={`w-12 h-12 rounded-xl ${color} flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform`}>
+        <span className="text-white text-xl font-bold">{String(value).charAt(0)}</span>
+      </div>
+      <div>
+        <p className="text-gray-500 text-xs font-medium uppercase tracking-wide">{label}</p>
+        <p className="text-2xl font-bold text-gray-800 mt-0.5">{value}</p>
+      </div>
+    </Link>
+  );
+}
+
 function Dashboard({ user }) {
-  const [stats, setStats] = useState({ cars: 0, slots: 0, available: 0, occupied: 0, records: 0, payments: 0 });
+  const [stats, setStats] = useState({ cars: 0, slots: 0, available: 0, occupied: 0, records: 0, revenue: 0 });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const [cars, slots, records, payments] = await Promise.all([
-          getAllCars(), getAllSlots(), getAllRecords(), getAllPayments()
-        ]);
-        const available = slots.data.filter(s => s.SlotStatus === 'Available').length;
-        const occupied = slots.data.filter(s => s.SlotStatus === 'Occupied').length;
+    Promise.all([getAllCars(), getAllSlots(), getAllRecords(), getAllPayments()])
+      .then(([cars, slots, records, payments]) => {
         setStats({
           cars: cars.data.length,
           slots: slots.data.length,
-          available,
-          occupied,
+          available: slots.data.filter(s => s.SlotStatus === 'Available').length,
+          occupied: slots.data.filter(s => s.SlotStatus === 'Occupied').length,
           records: records.data.length,
-          payments: payments.data.length
+          revenue: payments.data.reduce((s, p) => s + parseFloat(p.AmountPaid || 0), 0),
         });
-      } catch (e) {
-        // ignore
-      }
-    };
-    fetchStats();
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   const cards = [
-    { label: 'Total Cars', value: stats.cars, icon: '🚗', color: 'bg-blue-500', link: '/cars' },
-    { label: 'Total Slots', value: stats.slots, icon: '🅿️', color: 'bg-indigo-500', link: '/parking-slots' },
-    { label: 'Available Slots', value: stats.available, icon: '✅', color: 'bg-green-500', link: '/parking-slots' },
-    { label: 'Occupied Slots', value: stats.occupied, icon: '🔴', color: 'bg-red-500', link: '/parking-slots' },
-    { label: 'Parking Records', value: stats.records, icon: '📋', color: 'bg-yellow-500', link: '/parking-records' },
-    { label: 'Payments', value: stats.payments, icon: '💰', color: 'bg-purple-500', link: '/payments' },
+    { label: 'Registered Cars', value: stats.cars, color: 'bg-blue-600', link: '/cars' },
+    { label: 'Total Slots', value: stats.slots, color: 'bg-indigo-600', link: '/parking-slots' },
+    { label: 'Available Slots', value: stats.available, color: 'bg-green-600', link: '/parking-slots' },
+    { label: 'Occupied Slots', value: stats.occupied, color: 'bg-red-500', link: '/parking-slots' },
+    { label: 'Parking Records', value: stats.records, color: 'bg-yellow-500', link: '/parking-records' },
+    { label: 'Total Revenue (Rwf)', value: stats.revenue.toLocaleString(), color: 'bg-purple-600', link: '/payments' },
+  ];
+
+  const actions = [
+    { to: '/cars', label: 'Add Car', color: 'bg-blue-600 hover:bg-blue-700' },
+    { to: '/parking-slots', label: 'Add Slot', color: 'bg-indigo-600 hover:bg-indigo-700' },
+    { to: '/parking-records', label: 'Record Entry', color: 'bg-green-600 hover:bg-green-700' },
+    { to: '/payments', label: 'Record Payment', color: 'bg-purple-600 hover:bg-purple-700' },
+    { to: '/reports', label: 'View Reports', color: 'bg-orange-500 hover:bg-orange-600' },
   ];
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-800">Dashboard</h1>
-        <p className="text-gray-500 mt-1">Welcome back, <span className="font-semibold text-blue-700">{user?.username}</span>!</p>
-      </div>
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-7xl mx-auto">
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-        {cards.map((card) => (
-          <Link
-            key={card.label}
-            to={card.link}
-            className="bg-white rounded-xl shadow-md hover:shadow-lg transition-shadow p-6 flex items-center gap-4 group"
-          >
-            <div className={`${card.color} text-white text-3xl w-14 h-14 rounded-xl flex items-center justify-center shadow-md group-hover:scale-110 transition-transform`}>
-              {card.icon}
-            </div>
-            <div>
-              <p className="text-gray-500 text-sm">{card.label}</p>
-              <p className="text-3xl font-bold text-gray-800">{card.value}</p>
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      {/* Quick Actions */}
-      <div className="bg-white rounded-xl shadow-md p-6">
-        <h2 className="text-xl font-semibold text-gray-700 mb-4">Quick Actions</h2>
-        <div className="flex flex-wrap gap-3">
-          <Link to="/cars" className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            + Add Car
-          </Link>
-          <Link to="/parking-slots" className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            + Add Slot
-          </Link>
-          <Link to="/parking-records" className="bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            + Record Entry
-          </Link>
-          <Link to="/payments" className="bg-purple-600 hover:bg-purple-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            + Record Payment
-          </Link>
-          <Link to="/reports" className="bg-yellow-600 hover:bg-yellow-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            📊 View Reports
-          </Link>
+        {/* Page header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-gray-500 mt-1 text-sm">
+            Welcome back, <span className="font-semibold text-blue-700">{user?.username}</span>
+          </p>
         </div>
+
+        {/* Stats */}
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="bg-white rounded-2xl shadow p-6 animate-pulse border border-gray-100">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-gray-200 rounded-xl"></div>
+                  <div className="flex-1">
+                    <div className="h-3 bg-gray-200 rounded w-2/3 mb-2"></div>
+                    <div className="h-6 bg-gray-200 rounded w-1/3"></div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+            {cards.map(c => <StatCard key={c.label} {...c} />)}
+          </div>
+        )}
+
+        {/* Quick actions */}
+        <div className="bg-white rounded-2xl shadow border border-gray-100 p-6">
+          <h2 className="text-base font-bold text-gray-700 mb-4 uppercase tracking-wide text-xs">Quick Actions</h2>
+          <div className="flex flex-wrap gap-3">
+            {actions.map(a => (
+              <Link
+                key={a.to}
+                to={a.to}
+                className={`${a.color} text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors focus:outline-none focus:ring-4 focus:ring-blue-200`}
+              >
+                {a.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+
       </div>
     </div>
   );
