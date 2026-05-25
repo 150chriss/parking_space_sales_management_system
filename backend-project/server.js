@@ -4,6 +4,9 @@ const session = require('express-session');
 require('dotenv').config();
 
 const app = express();
+const connectDB = require('./db');
+connectDB();
+
 const PORT = process.env.PORT || 3001;
 
 // Middleware

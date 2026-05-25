@@ -1,61 +1,53 @@
-const mysql = require('mysql2');
+/**
+ * SmartPark — MongoDB Seed Script
+ * Run: npm run init-db
+ * Creates indexes and optionally seeds sample data.
+ */
+const mongoose = require('mongoose');
 require('dotenv').config();
 
-// Connect without specifying database first to create it
-const connection = mysql.createConnection({
-  host: process.env.DB_HOST,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  multipleStatements: true
-});
+const User = require('./models/User');
+const Car = require('./models/Car');
+const ParkingSlot = require('./models/ParkingSlot');
+const ParkingRecord = require('./models/ParkingRecord');
+const Payment = require('./models/Payment');
 
-const sql = `
-CREATE DATABASE IF NOT EXISTS PSSMS;
-USE PSSMS;
+async function init() {
+  try {
+    await mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/PSSMS');
+    console.log('Connected to MongoDB: PSSMS');
 
-CREATE TABLE IF NOT EXISTS User (
-  UserID INT AUTO_INCREMENT PRIMARY KEY,
-  Username VARCHAR(100) NOT NULL UNIQUE,
-  Password VARCHAR(255) NOT NULL,
-  CreatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+    // Ensure indexes
+    await User.createIndexes();
+    await Car.createIndexes();
+    await ParkingSlot.createIndexes();
+    await ParkingRecord.createIndexes();
+    await Payment.createIndexes();
+    console.log('Indexes created.');
 
-CREATE TABLE IF NOT EXISTS ParkingSlot (
-  SlotNumber VARCHAR(20) PRIMARY KEY,
-  SlotStatus ENUM('Available', 'Occupied') NOT NULL DEFAULT 'Available'
-);
+    // Check if already seeded
+    const slotCount = await ParkingSlot.countDocuments();
+    if (slotCount > 0) {
+      console.log('Database already has data. Skipping seed.');
+      process.exit(0);
+    }
 
-CREATE TABLE IF NOT EXISTS Car (
-  PlateNumber VARCHAR(20) PRIMARY KEY,
-  DriverName VARCHAR(100) NOT NULL,
-  PhoneNumber VARCHAR(20) NOT NULL
-);
+    // Seed sample parking slots A1–A5, B1–B5
+    const slots = [];
+    for (const row of ['A', 'B']) {
+      for (let i = 1; i <= 5; i++) {
+        slots.push({ SlotNumber: `${row}${i}`, SlotStatus: 'Available' });
+      }
+    }
+    await ParkingSlot.insertMany(slots);
+    console.log(`Seeded ${slots.length} parking slots.`);
 
-CREATE TABLE IF NOT EXISTS ParkingRecord (
-  RecordID INT AUTO_INCREMENT PRIMARY KEY,
-  EntryTime DATETIME NOT NULL,
-  ExitTime DATETIME,
-  Duration DECIMAL(10,2),
-  PlateNumber VARCHAR(20) NOT NULL,
-  SlotNumber VARCHAR(20) NOT NULL,
-  FOREIGN KEY (PlateNumber) REFERENCES Car(PlateNumber) ON UPDATE CASCADE,
-  FOREIGN KEY (SlotNumber) REFERENCES ParkingSlot(SlotNumber) ON UPDATE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS Payment (
-  PaymentID INT AUTO_INCREMENT PRIMARY KEY,
-  AmountPaid DECIMAL(10,2) NOT NULL,
-  PaymentDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  RecordID INT NOT NULL,
-  FOREIGN KEY (RecordID) REFERENCES ParkingRecord(RecordID) ON DELETE CASCADE
-);
-`;
-
-connection.query(sql, (err) => {
-  if (err) {
-    console.error('Error initializing database:', err.message);
+    console.log('Database initialized successfully.');
+    process.exit(0);
+  } catch (err) {
+    console.error('Initialization failed:', err.message);
     process.exit(1);
   }
-  console.log('Database PSSMS and all tables created successfully.');
-  connection.end();
-});
+}
+
+init();

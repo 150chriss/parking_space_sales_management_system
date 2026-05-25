@@ -4,6 +4,7 @@ import { loginUser } from '../api/userAPI';
 
 function Login({ setUser }) {
   const [form, setForm] = useState({ username: '', password: '' });
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -29,78 +30,140 @@ function Login({ setUser }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-950 to-blue-800 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
+    <div
+      className="min-h-screen flex items-center justify-center p-4"
+      style={{
+        background: 'linear-gradient(135deg, #0f1b2d 0%, #1a2d4a 40%, #0d1f35 70%, #162035 100%)',
+      }}
+    >
+      {/* Brick texture overlay */}
+      <div className="absolute inset-0 opacity-30"
+        style={{
+          backgroundImage: `repeating-linear-gradient(
+            0deg, transparent, transparent 28px,
+            rgba(0,0,0,0.15) 28px, rgba(0,0,0,0.15) 30px
+          ), repeating-linear-gradient(
+            90deg, transparent, transparent 58px,
+            rgba(0,0,0,0.1) 58px, rgba(0,0,0,0.1) 60px
+          )`,
+        }}
+      />
 
-        {/* Card */}
-        <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
+      {/* Lamp glow at top */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-64 pointer-events-none"
+        style={{
+          background: 'radial-gradient(ellipse at 50% 0%, rgba(255,200,80,0.35) 0%, rgba(255,160,30,0.15) 40%, transparent 70%)',
+        }}
+      />
 
-          {/* Header */}
-          <div className="bg-blue-900 px-8 py-10 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-white rounded-2xl mb-4 shadow-lg">
-              <span className="text-blue-900 font-black text-2xl">SP</span>
-            </div>
-            <h1 className="text-2xl font-bold text-white">SmartPark</h1>
-            <p className="text-blue-300 text-sm mt-1">Parking Space Sales Management System</p>
+      {/* Lamp fixture */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none">
+        <div className="w-16 h-3 bg-gradient-to-b from-gray-400 to-gray-600 rounded-b-sm" />
+        <div className="w-20 h-6 bg-gradient-to-b from-yellow-200 to-yellow-400 rounded-b-xl shadow-lg"
+          style={{ boxShadow: '0 4px 30px 8px rgba(255,200,60,0.6)' }}
+        />
+      </div>
+
+      {/* Glass card */}
+      <div
+        className="relative w-full max-w-sm rounded-3xl px-8 py-10 z-10"
+        style={{
+          background: 'rgba(20, 40, 70, 0.55)',
+          backdropFilter: 'blur(18px)',
+          WebkitBackdropFilter: 'blur(18px)',
+          border: '1px solid rgba(255,255,255,0.12)',
+          boxShadow: '0 8px 40px rgba(0,0,0,0.5)',
+        }}
+      >
+        {/* Title */}
+        <h1 className="text-4xl font-bold text-white text-center mb-8 tracking-wide">
+          Login
+        </h1>
+
+        {/* Error */}
+        {error && (
+          <div className="bg-red-500 bg-opacity-20 border border-red-400 text-red-300 px-4 py-2.5 rounded-xl mb-4 text-sm text-center">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Username */}
+          <div className="relative">
+            <input
+              type="text"
+              name="username"
+              value={form.username}
+              onChange={handleChange}
+              placeholder="Username"
+              className="w-full rounded-full px-5 py-3.5 pr-12 text-sm text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              style={{
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.18)',
+              }}
+              required
+            />
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-300 text-base">
+              👤
+            </span>
           </div>
 
-          {/* Form */}
-          <div className="px-8 py-8">
-            <h2 className="text-lg font-bold text-gray-800 mb-6 text-center">Sign In to Your Account</h2>
-
-            {error && (
-              <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-5 text-sm">
-                <span className="text-red-500 font-bold">!</span> {error}
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Username</label>
-                <input
-                  type="text"
-                  name="username"
-                  value={form.username}
-                  onChange={handleChange}
-                  placeholder="Enter your username"
-                  className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-blue-500 transition-colors"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Password</label>
-                <input
-                  type="password"
-                  name="password"
-                  value={form.password}
-                  onChange={handleChange}
-                  placeholder="Enter your password"
-                  className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-blue-500 transition-colors"
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-blue-700 hover:bg-blue-800 disabled:bg-blue-400 text-white font-bold py-3 rounded-xl transition-colors focus:outline-none focus:ring-4 focus:ring-blue-300 mt-2"
-              >
-                {loading ? 'Signing in...' : 'Sign In'}
-              </button>
-            </form>
-
-            <div className="mt-6 text-center space-y-2">
-              <p className="text-sm text-gray-500">
-                No account?{' '}
-                <Link to="/register" className="text-blue-600 hover:text-blue-800 font-semibold">Register here</Link>
-              </p>
-              <Link to="/reset-password" className="text-xs text-gray-400 hover:text-blue-600 transition-colors">
-                Forgot password?
-              </Link>
-            </div>
+          {/* Password */}
+          <div className="relative">
+            <input
+              type="password"
+              name="password"
+              value={form.password}
+              onChange={handleChange}
+              placeholder="Password"
+              className="w-full rounded-full px-5 py-3.5 pr-12 text-sm text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              style={{
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.18)',
+              }}
+              required
+            />
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-300 text-base">
+              🔒
+            </span>
           </div>
-        </div>
 
-        <p className="text-center text-blue-400 text-xs mt-5">SmartPark © 2026</p>
+          {/* Remember me + Forgot password */}
+          <div className="flex items-center justify-between px-1 pt-1">
+            <label className="flex items-center gap-2 text-gray-300 text-sm cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={e => setRemember(e.target.checked)}
+                className="w-4 h-4 rounded accent-blue-400"
+              />
+              Remember me
+            </label>
+            <Link
+              to="/reset-password"
+              className="text-gray-300 text-sm hover:text-white transition-colors"
+            >
+              Forgot password?
+            </Link>
+          </div>
+
+          {/* Login button */}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-white hover:bg-gray-100 disabled:bg-gray-300 text-gray-900 font-bold py-3.5 rounded-full text-base transition-colors focus:outline-none focus:ring-4 focus:ring-white focus:ring-opacity-30 mt-2"
+          >
+            {loading ? 'Signing in...' : 'Login'}
+          </button>
+        </form>
+
+        {/* Register link */}
+        <p className="text-center text-gray-300 text-sm mt-6">
+          Don't have an account?{' '}
+          <Link to="/register" className="text-white font-bold hover:underline">
+            Register
+          </Link>
+        </p>
       </div>
     </div>
   );

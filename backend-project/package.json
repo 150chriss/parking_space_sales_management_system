@@ -1,7 +1,7 @@
 {
   "name": "backend-project",
   "version": "1.0.0",
-  "description": "",
+  "description": "SmartPark PSSMS Backend — Node.js + Express + MongoDB",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -20,7 +20,7 @@
     "express": "^5.2.1",
     "express-session": "^1.19.0",
     "jsonwebtoken": "^9.0.3",
-    "mysql2": "^3.22.3",
+    "mongoose": "^9.6.2",
     "nodemon": "^3.1.14"
   }
 }

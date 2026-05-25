@@ -1,149 +1,140 @@
 const express = require('express');
 const router = express.Router();
-const db = require('../db');
+const Payment = require('../models/Payment');
+const ParkingRecord = require('../models/ParkingRecord');
+const ParkingSlot = require('../models/ParkingSlot');
+const Car = require('../models/Car');
+
+// Helper: build full payment object with joined data
+async function buildPaymentObj(payment) {
+  const record = await ParkingRecord.findOne({ RecordID: payment.RecordID });
+  const car = record ? await Car.findOne({ PlateNumber: record.PlateNumber }) : null;
+  return {
+    PaymentID: payment.PaymentID,
+    AmountPaid: payment.AmountPaid,
+    PaymentDate: payment.PaymentDate,
+    RecordID: payment.RecordID,
+    EntryTime: record?.EntryTime || null,
+    ExitTime: record?.ExitTime || null,
+    Duration: record?.Duration || null,
+    PlateNumber: record?.PlateNumber || '',
+    SlotNumber: record?.SlotNumber || '',
+    DriverName: car?.DriverName || '',
+    PhoneNumber: car?.PhoneNumber || ''
+  };
+}
 
 // GET all payments with full details
-router.get('/', (req, res) => {
-  const sql = `
-    SELECT p.PaymentID, p.AmountPaid, p.PaymentDate,
-           pr.RecordID, pr.EntryTime, pr.ExitTime, pr.Duration,
-           pr.PlateNumber, pr.SlotNumber,
-           c.DriverName, c.PhoneNumber
-    FROM Payment p
-    JOIN ParkingRecord pr ON p.RecordID = pr.RecordID
-    JOIN Car c ON pr.PlateNumber = c.PlateNumber
-    ORDER BY p.PaymentDate DESC
-  `;
-  db.query(sql, (err, results) => {
-    if (err) return res.status(500).json({ message: 'Error fetching payments', error: err.message });
-    res.json(results);
-  });
-});
-
-// ⚠️ IMPORTANT: /report/daily MUST come before /:id to avoid Express matching "report" as an id
-// GET daily report - payments for a specific date
-router.get('/report/daily', (req, res) => {
-  const { date } = req.query;
-  let sql = `
-    SELECT p.PaymentID, p.AmountPaid, p.PaymentDate,
-           pr.RecordID, pr.EntryTime, pr.ExitTime, pr.Duration,
-           pr.PlateNumber, pr.SlotNumber,
-           c.DriverName
-    FROM Payment p
-    JOIN ParkingRecord pr ON p.RecordID = pr.RecordID
-    JOIN Car c ON pr.PlateNumber = c.PlateNumber
-  `;
-  const params = [];
-  if (date) {
-    sql += ' WHERE DATE(p.PaymentDate) = ?';
-    params.push(date);
+router.get('/', async (req, res) => {
+  try {
+    const payments = await Payment.find().sort({ PaymentDate: -1 });
+    const result = await Promise.all(payments.map(buildPaymentObj));
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ message: 'Error fetching payments', error: err.message });
   }
-  sql += ' ORDER BY p.PaymentDate DESC';
-  db.query(sql, params, (err, results) => {
-    if (err) return res.status(500).json({ message: 'Error generating report', error: err.message });
-    res.json(results);
-  });
 });
 
-// GET single payment by ID
-router.get('/:id', (req, res) => {
-  const sql = `
-    SELECT p.PaymentID, p.AmountPaid, p.PaymentDate,
-           pr.RecordID, pr.EntryTime, pr.ExitTime, pr.Duration,
-           pr.PlateNumber, pr.SlotNumber,
-           c.DriverName, c.PhoneNumber
-    FROM Payment p
-    JOIN ParkingRecord pr ON p.RecordID = pr.RecordID
-    JOIN Car c ON pr.PlateNumber = c.PlateNumber
-    WHERE p.PaymentID = ?
-  `;
-  db.query(sql, [req.params.id], (err, results) => {
-    if (err) return res.status(500).json({ message: 'Error fetching payment', error: err.message });
-    if (results.length === 0) return res.status(404).json({ message: 'Payment not found.' });
-    res.json(results[0]);
-  });
+// GET daily report — MUST be before /:id
+router.get('/report/daily', async (req, res) => {
+  try {
+    const { date } = req.query;
+    let payments;
+
+    if (date) {
+      const start = new Date(date);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(date);
+      end.setHours(23, 59, 59, 999);
+      payments = await Payment.find({ PaymentDate: { $gte: start, $lte: end } }).sort({ PaymentDate: -1 });
+    } else {
+      payments = await Payment.find().sort({ PaymentDate: -1 });
+    }
+
+    const result = await Promise.all(payments.map(buildPaymentObj));
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ message: 'Error generating report', error: err.message });
+  }
+});
+
+// GET single payment by PaymentID
+router.get('/:id', async (req, res) => {
+  try {
+    const payment = await Payment.findOne({ PaymentID: parseInt(req.params.id) });
+    if (!payment) return res.status(404).json({ message: 'Payment not found.' });
+    const result = await buildPaymentObj(payment);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ message: 'Error fetching payment', error: err.message });
+  }
 });
 
 // POST - Record a payment
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   const { amountPaid, paymentDate, recordId } = req.body;
   if (!amountPaid || !recordId) {
     return res.status(400).json({ message: 'Amount paid and record ID are required.' });
   }
-  const pDate = paymentDate || new Date().toISOString().slice(0, 19).replace('T', ' ');
 
-  // Check for duplicate payment
-  db.query('SELECT * FROM Payment WHERE RecordID = ?', [recordId], (err, results) => {
-    if (err) return res.status(500).json({ message: 'Database error', error: err.message });
-    if (results.length > 0) {
+  try {
+    // Check for duplicate payment
+    const existing = await Payment.findOne({ RecordID: parseInt(recordId) });
+    if (existing) {
       return res.status(409).json({ message: 'Payment for this parking record already exists.' });
     }
 
-    // Get the parking record to find the slot
-    db.query('SELECT SlotNumber, ExitTime FROM ParkingRecord WHERE RecordID = ?', [recordId], (err2, recResults) => {
-      if (err2) return res.status(500).json({ message: 'Database error', error: err2.message });
-      if (recResults.length === 0) return res.status(404).json({ message: 'Parking record not found.' });
+    // Get the parking record
+    const record = await ParkingRecord.findOne({ RecordID: parseInt(recordId) });
+    if (!record) return res.status(404).json({ message: 'Parking record not found.' });
 
-      const { SlotNumber, ExitTime } = recResults[0];
+    const pDate = paymentDate ? new Date(paymentDate) : new Date();
+    const payment = await Payment.create({ AmountPaid: amountPaid, PaymentDate: pDate, RecordID: parseInt(recordId) });
 
-      db.query(
-        'INSERT INTO Payment (AmountPaid, PaymentDate, RecordID) VALUES (?, ?, ?)',
-        [amountPaid, pDate, recordId],
-        (err3, result) => {
-          if (err3) return res.status(500).json({ message: 'Error recording payment', error: err3.message });
-
-          // Always ensure the slot is freed when payment is recorded
-          // (covers cases where exit was recorded but slot wasn't freed, or manual payment)
-          if (ExitTime && SlotNumber) {
-            db.query(
-              "UPDATE ParkingSlot SET SlotStatus = 'Available' WHERE SlotNumber = ? AND SlotStatus = 'Occupied'",
-              [SlotNumber],
-              (err4) => {
-                if (err4) console.error('Error freeing slot on payment:', err4.message);
-              }
-            );
-          }
-
-          res.status(201).json({ message: 'Payment recorded successfully.', paymentId: result.insertId });
-        }
+    // Free the slot if the record has an exit time
+    if (record.ExitTime && record.SlotNumber) {
+      await ParkingSlot.findOneAndUpdate(
+        { SlotNumber: record.SlotNumber, SlotStatus: 'Occupied' },
+        { SlotStatus: 'Available' }
       );
-    });
-  });
+    }
+
+    res.status(201).json({ message: 'Payment recorded successfully.', paymentId: payment.PaymentID });
+  } catch (err) {
+    res.status(500).json({ message: 'Error recording payment', error: err.message });
+  }
 });
 
 // PUT - Update payment
-router.put('/:id', (req, res) => {
+router.put('/:id', async (req, res) => {
   const { amountPaid, paymentDate } = req.body;
   if (!amountPaid) return res.status(400).json({ message: 'Amount is required.' });
-  db.query(
-    'UPDATE Payment SET AmountPaid = ?, PaymentDate = ? WHERE PaymentID = ?',
-    [amountPaid, paymentDate, req.params.id],
-    (err, result) => {
-      if (err) return res.status(500).json({ message: 'Error updating payment', error: err.message });
-      if (result.affectedRows === 0) return res.status(404).json({ message: 'Payment not found.' });
-      res.json({ message: 'Payment updated successfully.' });
-    }
-  );
+
+  try {
+    const payment = await Payment.findOneAndUpdate(
+      { PaymentID: parseInt(req.params.id) },
+      {
+        AmountPaid: amountPaid,
+        ...(paymentDate && { PaymentDate: new Date(paymentDate) })
+      },
+      { new: true }
+    );
+    if (!payment) return res.status(404).json({ message: 'Payment not found.' });
+    res.json({ message: 'Payment updated successfully.' });
+  } catch (err) {
+    res.status(500).json({ message: 'Error updating payment', error: err.message });
+  }
 });
 
 // DELETE - Remove payment
-router.delete('/:id', (req, res) => {
-  // Get the record's slot before deleting so we can restore slot status if needed
-  const getPaymentSql = `
-    SELECT p.PaymentID, pr.SlotNumber, pr.ExitTime
-    FROM Payment p
-    JOIN ParkingRecord pr ON p.RecordID = pr.RecordID
-    WHERE p.PaymentID = ?
-  `;
-  db.query(getPaymentSql, [req.params.id], (err, results) => {
-    if (err) return res.status(500).json({ message: 'Database error', error: err.message });
-    if (results.length === 0) return res.status(404).json({ message: 'Payment not found.' });
-
-    db.query('DELETE FROM Payment WHERE PaymentID = ?', [req.params.id], (err2, result) => {
-      if (err2) return res.status(500).json({ message: 'Error deleting payment', error: err2.message });
-      res.json({ message: 'Payment deleted successfully.' });
-    });
-  });
+router.delete('/:id', async (req, res) => {
+  try {
+    const payment = await Payment.findOneAndDelete({ PaymentID: parseInt(req.params.id) });
+    if (!payment) return res.status(404).json({ message: 'Payment not found.' });
+    res.json({ message: 'Payment deleted successfully.' });
+  } catch (err) {
+    res.status(500).json({ message: 'Error deleting payment', error: err.message });
+  }
 });
 
 module.exports = router;
